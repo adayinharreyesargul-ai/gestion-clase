@@ -421,3 +421,9 @@ html.movil .dialogo { max-width: 96vw; max-height: 90vh; overflow: auto; }
 html.movil .ed-cols { flex-direction: column; align-items: stretch; }
 html.movil .paleta { width: 88vw; }
 html.movil .ed-prof { min-width: 0; }
+
+/* Bienvenida y datos del centro */
+.logo-prev { height: calc(var(--ub) * 2.6); max-width: calc(var(--ub) * 8); object-fit: contain; border-radius: calc(var(--ub) * .4); }
+.logo-fila { margin: calc(var(--ub) * .7) 0; align-items: center; }
+.dialogo .campo + .campo { margin-top: calc(var(--ub) * .5); }
+#firma img { height: 1.9rem; }

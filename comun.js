@@ -6,9 +6,8 @@ const HORAS = ['1º', '2º', '3º', '4º', '5º', '6º'];
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const DIAS_LARGO = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 const DIAS_CORTO = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
-const TEXTO_VIERA = 'Proyecto Viera';
-const PASSWORD = '1992_IES';
-const SECCIONES = [['hoy', 'Hoy'], ['asientos', 'Asientos Alumnado'], ['horarios', 'Horarios Clase'], ['profesorado', 'Profesorado y Materia'], ['viera', 'Proyecto Viera'], ['grupos', 'Grupos'], ['herramientas', 'Herramientas']];
+let TEXTO_VIERA = 'Proyecto (Personalizar)';
+const SECCIONES = [['hoy', 'Hoy'], ['asientos', 'Asientos Alumnado'], ['horarios', 'Horarios Clase'], ['profesorado', 'Profesorado y Materia'], ['viera', 'Proyecto (Personalizar)'], ['grupos', 'Grupos'], ['herramientas', 'Herramientas']];
 const ACENTOS = { hoy: '#2DD4BF', asientos: '#38BDF8', horarios: '#34D399', profesorado: '#F472B6', viera: '#FACC15', grupos: '#FB7185', herramientas: '#A3E635' };
 const FILA_COLOR = { A: '#38BDF8', B: '#34D399', C: '#F472B6' };
 const NUM_GRUPOS = 6;
@@ -45,6 +44,10 @@ function datosPorDefecto() {
     matiz: 173,
     punteroColor: '#ff3b3b',
     cursor: 'app',
+    centro: { nombre: '', logo: '' },
+    clave: null,
+    proyecto: 'Proyecto (Personalizar)',
+    configurado: false,
     cursorColor: '#ffffff',
     presets: [1, 5, 10, 15, 20, 30]
   };
@@ -76,6 +79,11 @@ function normalizarDatos(guardado) {
   if (typeof datos.matiz !== 'number') datos.matiz = 173;
   if (typeof datos.punteroColor !== 'string') datos.punteroColor = '#ff3b3b';
   if (!['app', 'sistema'].includes(datos.cursor)) datos.cursor = 'app';
+  if (!datos.centro || typeof datos.centro !== 'object') datos.centro = { nombre: '', logo: '' };
+  datos.centro = { nombre: String(datos.centro.nombre || ''), logo: String(datos.centro.logo || '') };
+  if (!datos.clave || typeof datos.clave.sal !== 'string' || typeof datos.clave.hash !== 'string') datos.clave = null;
+  if (typeof datos.proyecto !== 'string' || !datos.proyecto.trim()) datos.proyecto = 'Proyecto (Personalizar)';
+  if (typeof datos.configurado !== 'boolean') datos.configurado = false;
   if (!/^#[0-9a-fA-F]{6}$/.test(datos.cursorColor)) datos.cursorColor = '#ffffff';
   datos.presets = Array.isArray(datos.presets) ? datos.presets.map(Number).filter((n) => n >= 1 && n <= 180).slice(0, 6) : [];
   if (!datos.presets.length) datos.presets = [1, 5, 10, 15, 20, 30];

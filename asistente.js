@@ -1,6 +1,7 @@
 'use strict';
 // Asistente de clase: funciona sin internet y sin clave. Solo consulta.
-const SUGERENCIAS = ['¿Qué tengo mañana?', '¿Cuándo toca Proyecto Viera?', '¿Quién está en la mesa A1?'];
+const sugerencias = () => ['¿Qué tengo mañana?', /Personalizar/.test(TEXTO_VIERA) ? '¿Cuándo toca el proyecto?' : '¿Cuándo toca ' + TEXTO_VIERA + '?', '¿Quién está en la mesa A1?'];
+const conProyecto = (s) => s.replace(/Proyecto Viera/g, TEXTO_VIERA);
 const AYUDA = '**Hola, soy tu asistente de clase**\nAsientos\t«¿Dónde se sienta Lucía?» · «¿Quién está en la mesa B3?»\nHorario\t«¿Qué tengo mañana?» · «¿Cuándo tengo Matemáticas?»\nProfesorado\t«¿Quién da Lengua?» · «Lista de profesorado»\nProyecto Viera\t«¿Cuándo toca el próximo?» · «¿Toca el día 12?»\nGrupos\t«¿En qué grupo está Lucía?» · «Grupo 2»\nPestañas\t«Abre horarios»';
 const NO_ENTIENDO = '**No te he entendido del todo**\nPrueba con\t«¿Qué tengo mañana?»\n\t«¿Dónde se sienta Lucía?»\n\t«¿Cuándo toca Proyecto Viera?»\n\tO escribe «ayuda»';
 
@@ -177,7 +178,7 @@ const Asistente = (() => {
   const fechasViera = (datos) => Object.keys(datos.viera || {}).map(deIso).filter(Boolean).sort((a, b) => a - b);
   function respViera(t, datos, hoy) {
     const fs = fechasViera(datos);
-    if (!fs.length) return 'Todavía no hay días de Proyecto Viera anotados. Puedes añadirlos con Editar → Modificar Planing Proyecto Viera.';
+    if (!fs.length) return 'Todavía no hay días de Proyecto Viera anotados. Puedes añadirlos con Editar → Modificar planing del proyecto.';
     let mes = null;
     for (const [nom, n] of Object.entries(MESES_N)) if (new RegExp('\\b' + nom + '\\b').test(t)) { mes = n; break; }
     const conDia = /\b\d{1,2} de [a-z]+\b/.test(t) || /\bdia \d{1,2}\b/.test(t);
@@ -248,14 +249,14 @@ const Asistente = (() => {
     'Los días largos también acaban. ¡Ánimo!'
   ];
   let ultimo = '';
-  function charla(t, palabras, hoy, ahora) {
+  function charla(t, palabras, hoy, ahora, datos) {
     const hora = ahora.getHours(), n = palabras.length;
     const saludo = hora < 6 ? 'Buenas noches' : hora < 14 ? 'Buenos días' : hora < 21 ? 'Buenas tardes' : 'Buenas noches';
     const resto = palabras.filter((w) => !/^(hola|holaa|buenas|buenos|dias|tardes|noches|hey|ey|ola|que|tal|asistente)$/.test(w));
     if (/\b(hola|holaa|buenas|buenos dias|buenas tardes|buenas noches|hey|ey|ola)\b/.test(t) && resto.length === 0)
-      return elegir([saludo + '. ¿En qué te echo una mano?', '¡Hola! Hoy es ' + DIAS_LARGO[wd(hoy)] + '. ¿Qué necesitas saber de la clase?', saludo + '. Pregúntame por los asientos, los horarios o el Proyecto Viera, o escribe «ayuda».']);
+      return elegir([saludo + '. ¿En qué te echo una mano?', '¡Hola! Hoy es ' + DIAS_LARGO[wd(hoy)] + '. ¿Qué necesitas saber de la clase?', saludo + '. Pregúntame por los asientos, los horarios o el proyecto, o escribe «ayuda».']);
     if (/\b(como estas|que tal estas|como te va|como andas|que tal todo)\b/.test(t)) return elegir(['Muy bien, gracias por preguntar. Con la clase bien ordenada da gusto. ¿Y tú?', 'Todo en orden por aquí. ¿Qué necesitas?']);
-    if (/\b(quien eres|como te llamas|cual es tu nombre|que eres|tu nombre)\b/.test(t)) return 'Soy el asistente de esta app de clase del IES El Sobradillo. Conozco los asientos, los horarios, el profesorado, los grupos y el Proyecto Viera, y también puedo charlar un rato.';
+    if (/\b(quien eres|como te llamas|cual es tu nombre|que eres|tu nombre)\b/.test(t)) return 'Soy el asistente de esta app de clase' + (datos && datos.centro && datos.centro.nombre ? ' (' + datos.centro.nombre + ')' : '') + '. Conozco los asientos, los horarios, el profesorado, los grupos y el proyecto, y también puedo charlar un rato.';
     if (n <= 4 && /\b(gracias|muchas gracias|mil gracias|te lo agradezco)\b/.test(t)) return elegir(['¡De nada!', 'Para eso estoy.', 'Cuando quieras.', '¡A ti por preguntar!']);
     if (n <= 3 && /\b(vale|ok|okay|perfecto|genial|entendido|de acuerdo|guay)\b/.test(t)) return elegir(['Perfecto.', 'Genial. Aquí sigo por si necesitas algo.', 'Hecho.']);
     if (/\b(adios|hasta luego|chao|chau|nos vemos|hasta manana|me voy)\b/.test(t)) return elegir(['¡Hasta luego! Que te vaya muy bien.', '¡Nos vemos! Aquí estaré.']);
@@ -277,10 +278,10 @@ const Asistente = (() => {
 
     if (/\b(clave|gemini|api)\b/.test(t)) return ['Abro los ajustes de la clave de Gemini. Con ella también podré contestar preguntas generales.', ['clave', null]];
     const prev = ultimo; ultimo = '';
-    const respCharla = charla(t, palabras, hoy, ahora);
-    if (respCharla) return [respCharla, null];
-    if (prev === 'viera' && palabras.length <= 5 && fechaDe(t, hoy) !== null) { ultimo = 'viera'; return [respViera(t, datos, hoy), null]; }
-    if (/\b(ayuda|que puedes|que sabes|que haces|para que sirves)\b/.test(t)) return [AYUDA, null];
+    const rc = charla(t, palabras, hoy, ahora, datos);
+    if (rc) return [conProyecto(rc), null];
+    if (prev === 'viera' && palabras.length <= 5 && fechaDe(t, hoy) !== null) { ultimo = 'viera'; return [conProyecto(respViera(t, datos, hoy)), null]; }
+    if (/\b(ayuda|que puedes|que sabes|que haces|para que sirves)\b/.test(t)) return [conProyecto(AYUDA), null];
 
     if (/\b(abre|abrir|ve a|vete a|ir a|llevame|cambia a|pestana|seccion)\b/.test(t)) {
       for (const [p, clave] of Object.entries(SECCION_PALABRAS)) {
@@ -293,7 +294,8 @@ const Asistente = (() => {
       const quien = mismoDia(d, hoy) ? 'Hoy es' : mismoDia(d, sumarDias(hoy, 1)) ? 'Mañana es' : 'Es';
       return [quien + ' **' + fmtFecha(d) + ' de ' + d.getFullYear() + '**.', null];
     }
-    if (t.includes('viera') || t.includes('proyecto')) { ultimo = 'viera'; return [respViera(t, datos, hoy), null]; }
+    const np = norm(TEXTO_VIERA);
+    if (t.includes('viera') || t.includes('proyecto') || (np.length > 2 && t.includes(np))) { ultimo = 'viera'; return [conProyecto(respViera(t, datos, hoy)), null]; }
 
     if (/\bgrup[oa]s?\b/.test(t) || /\bequipos?\b/.test(t)) return [respGrupos(t, tokens, datos), null];
 

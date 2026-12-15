@@ -132,7 +132,7 @@ function colorMateria(m) {
 /* ---------- Barra y secciones ---------- */
 function construirBarra() {
   const nav = $('#pestanas');
-  SECCIONES.forEach(([clave, nombre], i) => nav.append(h('button', { class: 'pestana', style: '--c:' + ACENTOS[clave], 'data-sec': clave, onclick: () => { Sonido.nav(i); mostrar(clave); if (esMovil()) { menuMovil = false; aplicarMenu(); } } }, h('span', { class: 'num' }, String(i + 1).padStart(2, '0')), nombre)));
+  SECCIONES.forEach(([clave, nombre], i) => nav.append(h('button', { class: 'pestana', style: '--c:' + ACENTOS[clave], 'data-sec': clave, onclick: () => { Sonido.nav(i); mostrar(clave); if (esMovil()) { menuMovil = false; aplicarMenu(); } } }, h('span', { class: 'num' }, String(i + 1).padStart(2, '0')), h('span', { class: 'ns' }, nombre))));
   $('#btn-tema').addEventListener('click', () => { Sonido.clic(); datos.tema = datos.tema === 'oscuro' ? 'claro' : 'oscuro'; aplicarTema(datos.tema); guardar(); });
   $('#btn-gemini').addEventListener('click', () => toggleChat());
   window.addEventListener('resize', moverIndicador);
@@ -224,7 +224,7 @@ function calendario(y, m, marcados, alPulsar) {
     if (dia < 1 || dia > dias) { g.append(h('div', { class: 'dia fuera' })); continue; }
     const clave = y + '-' + pad(m) + '-' + pad(dia), on = clave in marcados;
     const el = h(alPulsar ? 'button' : 'div', { class: 'dia' + (on ? ' viera' : '') + (clave === hoy ? ' hoy' : ''), type: alPulsar ? 'button' : null, 'aria-pressed': alPulsar ? String(on) : null },
-      h('span', { class: 'n' }, dia), on ? h('span', { class: 'ev' }, alPulsar ? 'Viera' : TEXTO_VIERA) : null);
+      h('span', { class: 'n' }, dia), on ? h('span', { class: 'ev' }, alPulsar ? 'Marcado' : TEXTO_VIERA) : null);
     if (alPulsar) el.addEventListener('click', () => alPulsar(clave));
     g.append(el);
   }
@@ -429,6 +429,136 @@ function dialogoCursor() {
   dialogo('Cursor', cuerpo, { texto: 'Listo' });
 }
 
+/* ---------- Centro, nombre del proyecto y contraseña ---------- */
+const LOGO_ANTIGUO = 'data:image/png;base64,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';
+const aHex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+async function derivar(texto, salHex) {
+  const sal = new Uint8Array(salHex.match(/../g).map((x) => parseInt(x, 16)));
+  if (window.crypto && crypto.subtle) {
+    const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(texto), 'PBKDF2', false, ['deriveBits']);
+    return aHex(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: sal, iterations: 120000, hash: 'SHA-256' }, k, 256));
+  }
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;   // respaldo sencillo si el navegador no tiene crypto.subtle
+  for (const ch of salHex + texto) { const n = ch.charCodeAt(0); h1 = Math.imul(h1 ^ n, 2654435761); h2 = Math.imul(h2 ^ n, 1597334677); }
+  return (h1 >>> 0).toString(16) + (h2 >>> 0).toString(16);
+}
+async function crearClave(texto) {
+  const sal = aHex(crypto.getRandomValues(new Uint8Array(16)));
+  return { sal, hash: await derivar(texto, sal) };
+}
+async function verificarClave(texto) {
+  if (!datos.clave) return true;
+  return (await derivar(texto, datos.clave.sal)) === datos.clave.hash;
+}
+async function migrarInstalacionAntigua() {
+  // Instalaciones anteriores a esta versión: conservan su nombre, su logo y su contraseña de siempre.
+  datos.centro = { nombre: 'IES El Sobradillo', logo: LOGO_ANTIGUO };
+  datos.proyecto = 'Proyecto Viera';
+  datos.clave = await crearClave('1992_IES');
+  datos.configurado = true;
+  guardar();
+}
+function aplicarNombres() {
+  TEXTO_VIERA = datos.proyecto || 'Proyecto (Personalizar)';
+  const s = SECCIONES.find((x) => x[0] === 'viera');
+  if (s) s[1] = TEXTO_VIERA;
+  document.querySelectorAll('.pestana').forEach((b, i) => { const n = b.querySelector('.ns'); if (n) n.textContent = SECCIONES[i][1]; });
+}
+function aplicarCentro() {
+  const f = $('#firma'), img = f.querySelector('img'), span = f.querySelector('span'), c = datos.centro || {};
+  img.hidden = !c.logo; if (c.logo) img.src = c.logo;
+  span.textContent = c.nombre || '';
+  f.hidden = !c.logo && !c.nombre;
+}
+function leerLogo(archivo) {
+  return new Promise((ok, fallo) => {
+    const lector = new FileReader();
+    lector.onerror = () => fallo(new Error('lectura'));
+    lector.onload = () => {
+      const img = new Image();
+      img.onerror = () => fallo(new Error('imagen'));
+      img.onload = () => {
+        const k = Math.min(1, 256 / Math.max(img.width, img.height));
+        const cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(img.width * k)); cv.height = Math.max(1, Math.round(img.height * k));
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        ok(cv.toDataURL('image/png'));
+      };
+      img.src = String(lector.result);
+    };
+    lector.readAsDataURL(archivo);
+  });
+}
+function campoLogo(inicial) {
+  let logo = inicial || '';
+  const vista = h('img', { class: 'logo-prev', alt: '' });
+  const pintar = () => { vista.hidden = !logo; if (logo) vista.src = logo; };
+  const selector = h('input', { type: 'file', accept: 'image/*', hidden: true });
+  selector.addEventListener('change', async () => {
+    const f = selector.files[0]; if (!f) return;
+    try { logo = await leerLogo(f); pintar(); Sonido.tic(); } catch (e) { toast('No se pudo leer esa imagen'); }
+    selector.value = '';
+  });
+  pintar();
+  const nodo = h('div', { class: 'fila-btn logo-fila' }, btn('Elegir logo…', () => selector.click(), 'Elegir el logo'), btn('Quitar', () => { logo = ''; pintar(); }, 'Quitar el logo'), vista, selector);
+  return { nodo, valor: () => logo };
+}
+function asistenteInicial() {
+  const velo = h('div', { class: 'velo' });
+  const nombre = h('input', { class: 'campo', placeholder: 'Nombre del centro (opcional)', autocomplete: 'off' });
+  const logo = campoLogo('');
+  const c1 = h('input', { type: 'password', class: 'campo', placeholder: 'Contraseña para poder editar', autocomplete: 'new-password' });
+  const c2 = h('input', { type: 'password', class: 'campo', placeholder: 'Repite la contraseña', autocomplete: 'new-password' });
+  const error = h('p', { class: 'error' }, '\u00a0');
+  const caja = h('div', { class: 'dialogo', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Bienvenida' });
+  const empezar = h('button', { class: 'btn primario', type: 'button' }, 'Empezar');
+  const falla = (m) => { error.textContent = m; Sonido.error(); caja.classList.remove('tiembla'); void caja.offsetWidth; caja.classList.add('tiembla'); };
+  empezar.addEventListener('click', async () => {
+    if (c1.value.length < 4) return falla('La contraseña tiene que tener al menos 4 caracteres.');
+    if (c1.value !== c2.value) return falla('Las dos contraseñas no coinciden.');
+    datos.centro = { nombre: nombre.value.trim(), logo: logo.valor() };
+    datos.clave = await crearClave(c1.value);
+    datos.configurado = true;
+    guardar(); aplicarCentro(); Sonido.ok();
+    velo.classList.add('saliendo'); setTimeout(() => velo.remove(), 180);
+    toast('Todo listo');
+  });
+  [c1, c2].forEach((i) => i.addEventListener('keydown', (e) => { if (e.key === 'Enter') empezar.click(); }));
+  caja.append(h('h2', {}, 'Bienvenido'), h('p', { class: 'suave' }, 'Vamos a dejarlo listo. El nombre y el logo del centro saldrán abajo en la pantalla (puedes cambiarlos cuando quieras).'),
+    nombre, logo.nodo, h('p', { class: 'suave' }, 'Elige una contraseña: se pedirá cada vez que alguien quiera cambiar datos.'), c1, c2, error, h('div', { class: 'pie' }, empezar));
+  velo.append(caja); document.body.append(velo); Sonido.abrir(); nombre.focus();
+}
+function editorCentro() {
+  const nombre = h('input', { class: 'campo', value: (datos.centro && datos.centro.nombre) || '', placeholder: 'Nombre del centro', autocomplete: 'off' });
+  const logo = campoLogo(datos.centro && datos.centro.logo);
+  dialogo('Nombre y logo del centro', h('div', {}, nombre, logo.nodo), { guardar: () => { datos.centro = { nombre: nombre.value.trim(), logo: logo.valor() }; guardar(); aplicarCentro(); toast('Datos del centro guardados'); } });
+  nombre.focus();
+}
+function editorProyecto() {
+  const campo = h('input', { class: 'campo', value: datos.proyecto || '', placeholder: 'Nombre del proyecto', autocomplete: 'off' });
+  dialogo('Nombre del proyecto', h('div', {}, h('p', { class: 'suave' }, 'Es el nombre de la pestaña del calendario (por ejemplo «Tutoría» o «Proyecto Viera»).'), campo), { guardar: () => {
+    const v = campo.value.trim();
+    if (!v) { toast('Escribe un nombre'); return false; }
+    datos.proyecto = v; guardar(); aplicarNombres(); mostrar('viera'); toast('Nombre guardado');
+  } });
+  campo.focus();
+}
+function dialogoCambiarClave() {
+  const vieja = h('input', { type: 'password', class: 'campo', placeholder: 'Contraseña actual', autocomplete: 'off' });
+  const nueva = h('input', { type: 'password', class: 'campo', placeholder: 'Contraseña nueva', autocomplete: 'new-password' });
+  const rep = h('input', { type: 'password', class: 'campo', placeholder: 'Repite la contraseña nueva', autocomplete: 'new-password' });
+  const error = h('p', { class: 'error' }, '\u00a0');
+  const d = dialogo('Cambiar contraseña', h('div', {}, vieja, nueva, rep, error), { texto: 'Cambiar', guardar: async () => {
+    const falla = (m) => { error.textContent = m; Sonido.error(); d.caja.classList.remove('tiembla'); void d.caja.offsetWidth; d.caja.classList.add('tiembla'); return false; };
+    if (!(await verificarClave(vieja.value))) return falla('La contraseña actual no es correcta.');
+    if (nueva.value.length < 4) return falla('La nueva tiene que tener al menos 4 caracteres.');
+    if (nueva.value !== rep.value) return falla('Las dos contraseñas nuevas no coinciden.');
+    datos.clave = await crearClave(nueva.value); guardar(); toast('Contraseña cambiada');
+  } });
+  [vieja, nueva, rep].forEach((i) => i.addEventListener('keydown', (e) => { if (e.key === 'Enter') d.enviar(); }));
+  vieja.focus();
+}
+
 /* ---------- Hoy, herramientas y copia de seguridad ---------- */
 function todosAlumnos() {
   const r = [];
@@ -458,7 +588,7 @@ function renderHoy() {
   const clases = fila
     ? HORAS.map((hr, r) => { const m = (fila[r] || '').trim(); return h('div', { class: 'hoy-fila' + (m ? '' : ' vacia'), style: m ? '--m:' + colorMateria(m) : null }, h('span', { class: 'hoy-hora' }, hr), h('span', { class: 'hoy-mat' }, m || 'Libre')); })
     : [h('p', { class: 'vacio' }, 'Hoy es ' + DIAS_LARGO[idx] + ': no hay clase.')];
-  const etqViera = 'Proyecto Viera' + (dif > 0 ? ' · en ' + dif + (dif === 1 ? ' día' : ' días') : '');
+  const etqViera = TEXTO_VIERA + (dif > 0 ? ' · en ' + dif + (dif === 1 ? ' día' : ' días') : '');
   return h('section', { class: 'seccion' }, cab(mayus(DIAS_LARGO[idx]) + ' ' + hoy.getDate(), MESES[hoy.getMonth()] + ' ' + hoy.getFullYear()),
     h('div', { class: 'hoy-grid sec-cuerpo' }, h('div', { class: 'hoy-clases' }, clases),
       h('div', { class: 'hoy-datos' }, h('div', { class: 'hoy-duo' }, dato(String(alumnos), 'Alumnos'), dato(String(plazas - alumnos), 'Asientos libres')),
@@ -513,7 +643,9 @@ async function copiaCargarAhora() {
     const t = await window.api.copiaCargar();
     if (!t) return;
     try {
-      datos = normalizarDatos(JSON.parse(t)); guardar();
+      const nuevo = normalizarDatos(JSON.parse(t));
+      if (!nuevo.configurado) { nuevo.centro = datos.centro; nuevo.clave = datos.clave; nuevo.proyecto = datos.proyecto; nuevo.configurado = datos.configurado; }
+      datos = nuevo; guardar(); aplicarNombres(); aplicarCentro();
       aplicarTema(datos.tema); aplicarLigero(); aplicarMenu(); mostrar(seccion); toast('Copia cargada');
     } catch (e) { toast('Ese archivo no es una copia válida'); }
 }
@@ -566,7 +698,13 @@ function dialogo(titulo, cuerpo, { guardar: alGuardar, texto = 'Guardar' } = {})
   const caja = h('div', { class: 'dialogo', role: 'dialog', 'aria-modal': 'true', 'aria-label': titulo });
   const teclas = (e) => { if (e.key === 'Escape') cerrar(); };
   const cerrar = (callado) => { document.removeEventListener('keydown', teclas); velo.classList.add('saliendo'); setTimeout(() => velo.remove(), 180); if (callado !== true) Sonido.cerrar(); };
-  const enviar = () => { if (alGuardar && alGuardar() === false) return; if (alGuardar) Sonido.ok(); cerrar(true); };
+  const terminar = () => { if (alGuardar) Sonido.ok(); cerrar(true); };
+  const enviar = () => {
+    if (!alGuardar) { terminar(); return; }
+    const r = alGuardar();
+    if (r && typeof r.then === 'function') r.then((ok) => { if (ok !== false) terminar(); });
+    else if (r !== false) terminar();
+  };
   document.addEventListener('keydown', teclas);
   velo.addEventListener('mousedown', (e) => { if (e.target === velo) cerrar(); });
   caja.append(h('h2', {}, titulo), cuerpo, h('div', { class: 'pie' }, h('button', { class: 'btn', type: 'button', onclick: () => cerrar() }, 'Cancelar'), h('button', { class: 'btn primario', type: 'button', onclick: enviar }, texto)));
@@ -579,8 +717,8 @@ function pedirPassword(alExito) {
   const error = h('p', { class: 'error' }, '\u00a0');
   const d = dialogo('Acceso protegido', h('div', {}, h('p', { class: 'suave' }, 'Introduce la contraseña para modificar este apartado:'), campo, error), {
     texto: 'Entrar',
-    guardar: () => {
-      if (campo.value === PASSWORD) { setTimeout(alExito, 200); return true; }
+    guardar: async () => {
+      if (await verificarClave(campo.value)) { setTimeout(alExito, 200); return true; }
       error.textContent = 'Contraseña incorrecta, inténtalo de nuevo.'; Sonido.error();
       campo.value = ''; campo.focus();
       d.caja.classList.remove('tiembla'); void d.caja.offsetWidth; d.caja.classList.add('tiembla');
@@ -677,7 +815,7 @@ function editorViera() {
   const cuerpo = h('div', { class: 'ed-cal' }, h('p', { class: 'suave' }, 'Pulsa un día para poner o quitar «' + TEXTO_VIERA + '».'),
     h('div', { class: 'cal-cab' }, titulo, h('div', { class: 'cal-nav' }, btn('‹', () => mover(-1), 'Mes anterior'), btn('›', () => mover(1), 'Mes siguiente'))), zona);
   pintar();
-  dialogo('Modificar Planing Proyecto Viera', cuerpo, { guardar: () => { datos.viera = marcados; vieraYM = [y, m]; guardar(); mostrar('viera'); toast('Planing guardado'); } });
+  dialogo('Modificar planing del proyecto', cuerpo, { guardar: () => { datos.viera = marcados; vieraYM = [y, m]; guardar(); mostrar('viera'); toast('Planing guardado'); } });
 }
 
 function editorGrupos() {
@@ -715,8 +853,8 @@ function editorCopia() {
 }
 
 /* ---------- Lápiz (abajo a la derecha) ---------- */
-const ACCIONES = [['Modificar Nombres', editorNombres], ['Modificar Número de Mesas', editorCapacidad], ['Modificar Horarios', editorHorarios], ['Modificar Profesorado O Materia', editorProfesorado], ['Modificar Planing Proyecto Viera', editorViera], ['Editar grupos', editorGrupos]];
-const ACCIONES_EXTRA = [['Avisos de la clase', editorAvisos], ['Tiempos del temporizador', editorTiempos], ['Mezclar grupos al azar', mezclarGrupos], ['Copia de seguridad', editorCopia], ['Cambiar color de la app', ciclarColor, true], ['Color del puntero', ciclarColorPuntero, true], ['Cursor y color', dialogoCursor, true]];
+const ACCIONES = [['Modificar Nombres', editorNombres], ['Modificar Número de Mesas', editorCapacidad], ['Modificar Horarios', editorHorarios], ['Modificar Profesorado O Materia', editorProfesorado], ['Modificar planing del proyecto', editorViera], ['Editar grupos', editorGrupos]];
+const ACCIONES_EXTRA = [['Avisos de la clase', editorAvisos], ['Tiempos del temporizador', editorTiempos], ['Mezclar grupos al azar', mezclarGrupos], ['Copia de seguridad', editorCopia], ['Cambiar color de la app', ciclarColor, true], ['Color del puntero', ciclarColorPuntero, true], ['Cursor y color', dialogoCursor, true], ['Nombre y logo del centro', editorCentro], ['Nombre del proyecto', editorProyecto], ['Cambiar contraseña', dialogoCambiarClave, true]];
 function abrirDial(a) {
   const era = $('#dial').classList.contains('abierto');
   if (a === era) return;
@@ -811,7 +949,7 @@ async function enviar(texto) {
     } catch (e) { historial.pop(); p.remove(); addRespuesta('**No he podido contestar**\n' + e.message); }
     return;
   }
-  addRespuesta(NO_ENTIENDO + '\n\nSi añades tu clave de Gemini (escribe «clave»), también contesto preguntas generales.');
+  addRespuesta(conProyecto(NO_ENTIENDO) + '\n\nSi añades tu clave de Gemini (escribe «clave»), también contesto preguntas generales.');
 }
 
 function dialogoClave() {
@@ -911,7 +1049,7 @@ function construirChatMovil() {
 
 function construirChat() {
   construirChatMovil();
-  SUGERENCIAS.forEach((s) => $('#sugerencias').append(h('button', { class: 'chip', type: 'button', onclick: () => enviar(s) }, s)));
+  sugerencias().forEach((s) => $('#sugerencias').append(h('button', { class: 'chip', type: 'button', onclick: () => enviar(s) }, s)));
   $('#btn-cerrar-chat').addEventListener('click', () => toggleChat(false));
   $('#btn-nuevo').addEventListener('click', nuevoChat);
   $('#chip-voz').addEventListener('click', dialogoVoz);
@@ -925,7 +1063,9 @@ function construirChat() {
 }
 
 (async function iniciar() {
-  try { datos = normalizarDatos(await window.api.cargarDatos()); } catch (e) { datos = datosPorDefecto(); }
+  let crudo = null;
+  try { crudo = await window.api.cargarDatos(); datos = normalizarDatos(crudo); } catch (e) { datos = datosPorDefecto(); }
+  if (crudo && crudo.configurado === undefined) await migrarInstalacionAntigua();
   try { cfg = (await window.api.cargarGemini()) || {}; } catch (e) { cfg = {}; }
   aplicarTema(datos.tema);
   aplicarLigero();
@@ -935,8 +1075,10 @@ function construirChat() {
   aplicarColorPuntero();
   aplicarPuntero();
   escalar();
+  aplicarNombres(); aplicarCentro();
   construirBarra(); construirFab(); construirExtra(); construirChat();
   window.api.version().then((v) => { $('#version').textContent = (/^\d/.test(v) ? 'v' : '') + v; }).catch(() => {});
   mostrar('hoy');
+  if (!datos.configurado) asistenteInicial();
   requestAnimationFrame(() => { moverIndicador(); document.documentElement.classList.add('listo'); });
 })();
