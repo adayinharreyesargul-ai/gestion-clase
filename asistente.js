@@ -225,7 +225,7 @@ const Asistente = (() => {
     return bloque('Grupos', gs.map((g) => ['Grupo ' + g.n, g.alumnos.join(', ') || 'vacío']));
   }
 
-  const SECCION_PALABRAS = { asientos: 'asientos', alumnado: 'asientos', horarios: 'horarios', horario: 'horarios', profesorado: 'profesorado', materia: 'profesorado', viera: 'viera', calendario: 'viera', grupos: 'grupos', grupo: 'grupos', hoy: 'hoy', inicio: 'hoy', herramientas: 'herramientas', temporizador: 'herramientas', sorteo: 'herramientas' };
+  const SECCION_PALABRAS = { asientos: 'asientos', alumnado: 'asientos', horarios: 'horarios', horario: 'horarios', profesorado: 'profesorado', materia: 'profesorado', viera: 'viera', calendario: 'viera', grupos: 'grupos', grupo: 'grupos', hoy: 'hoy', inicio: 'hoy', herramientas: 'herramientas', temporizador: 'herramientas', sorteo: 'herramientas', lienzo: 'lienzo', dibujar: 'lienzo', dibujo: 'lienzo' };
 
   // --- conversación
   const elegir = (arr) => arr[Math.floor(Math.random() * arr.length)];

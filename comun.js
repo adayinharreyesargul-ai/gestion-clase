@@ -7,8 +7,8 @@ const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', '
 const DIAS_LARGO = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 const DIAS_CORTO = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 let TEXTO_VIERA = 'Proyecto (Personalizar)';
-const SECCIONES = [['hoy', 'Hoy'], ['asientos', 'Asientos Alumnado'], ['horarios', 'Horarios Clase'], ['profesorado', 'Profesorado y Materia'], ['viera', 'Proyecto (Personalizar)'], ['grupos', 'Grupos'], ['herramientas', 'Herramientas']];
-const ACENTOS = { hoy: '#2DD4BF', asientos: '#38BDF8', horarios: '#34D399', profesorado: '#F472B6', viera: '#FACC15', grupos: '#FB7185', herramientas: '#A3E635' };
+const SECCIONES = [['hoy', 'Hoy'], ['asientos', 'Asientos Alumnado'], ['horarios', 'Horarios Clase'], ['profesorado', 'Profesorado y Materia'], ['viera', 'Proyecto (Personalizar)'], ['grupos', 'Grupos'], ['herramientas', 'Herramientas'], ['lienzo', 'Lienzo']];
+const ACENTOS = { hoy: '#2DD4BF', asientos: '#38BDF8', horarios: '#34D399', profesorado: '#F472B6', viera: '#FACC15', grupos: '#FB7185', herramientas: '#A3E635', lienzo: '#FB923C' };
 const FILA_COLOR = { A: '#38BDF8', B: '#34D399', C: '#F472B6' };
 const NUM_GRUPOS = 6;
 const GRUPO_COLOR = ['#38BDF8', '#34D399', '#FACC15', '#F472B6', '#FB7185', '#A3E635'];
@@ -49,7 +49,8 @@ function datosPorDefecto() {
     proyecto: 'Proyecto (Personalizar)',
     configurado: false,
     cursorColor: '#ffffff',
-    presets: [1, 5, 10, 15, 20, 30]
+    presets: [1, 5, 10, 15, 20, 30],
+    lienzo: { fondo: '#ffffff', trama: 'liso', color: '#111827', colorMarcador: '#facc15', grosor: 4 }
   };
 }
 
@@ -96,6 +97,15 @@ function normalizarDatos(guardado) {
     return g.slice(0, 4);
   });
   if (!['oscuro', 'claro'].includes(datos.tema)) datos.tema = 'oscuro';
+  const L = datos.lienzo && typeof datos.lienzo === 'object' ? datos.lienzo : {};
+  const hex = (v, d) => (/^#[0-9a-fA-F]{6}$/.test(v) ? v.toLowerCase() : d);
+  datos.lienzo = {
+    fondo: hex(L.fondo, '#ffffff'),
+    trama: ['liso', 'cuadricula', 'rayas'].includes(L.trama) ? L.trama : 'liso',
+    color: hex(L.color, '#111827'),
+    colorMarcador: hex(L.colorMarcador, '#facc15'),
+    grosor: Math.min(40, Math.max(1, Math.round(Number(L.grosor)) || 4))
+  };
   return datos;
 }
 

@@ -151,7 +151,7 @@ function mostrar(sec) {
   document.querySelectorAll('.pestana').forEach((b) => b.setAttribute('aria-current', String(b.dataset.sec === sec)));
   moverIndicador();
   const cont = $('#contenido');
-  cont.replaceChildren({ hoy: renderHoy, herramientas: renderHerramientas, asientos: renderAsientos, horarios: renderHorarios, profesorado: renderProfesorado, viera: renderViera, grupos: renderGrupos }[sec]());
+  cont.replaceChildren({ hoy: renderHoy, herramientas: renderHerramientas, asientos: renderAsientos, horarios: renderHorarios, profesorado: renderProfesorado, viera: renderViera, grupos: renderGrupos, lienzo: Lienzo.render }[sec]());
   cont.scrollTop = 0;
 }
 
@@ -689,7 +689,7 @@ document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); abrirPaleta(); return; }
   if (e.key === 'F11') { e.preventDefault(); window.api.pantallaCompleta(); return; }
   const escribiendo = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
-  if (/^[1-7]$/.test(e.key) && !escribiendo && !document.querySelector('.velo') && !e.ctrlKey && !e.altKey) { Sonido.nav(+e.key - 1); mostrar(SECCIONES[+e.key - 1][0]); }
+  if (/^[1-9]$/.test(e.key) && SECCIONES[+e.key - 1] && !escribiendo && !document.querySelector('.velo') && !e.ctrlKey && !e.altKey) { Sonido.nav(+e.key - 1); mostrar(SECCIONES[+e.key - 1][0]); }
 });
 
 /* ---------- Diálogos y editores (protegidos con contraseña) ---------- */
