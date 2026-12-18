@@ -7,8 +7,8 @@ const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', '
 const DIAS_LARGO = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 const DIAS_CORTO = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 let TEXTO_VIERA = 'Proyecto (Personalizar)';
-const SECCIONES = [['hoy', 'Hoy'], ['asientos', 'Asientos Alumnado'], ['horarios', 'Horarios Clase'], ['profesorado', 'Profesorado y Materia'], ['viera', 'Proyecto (Personalizar)'], ['grupos', 'Grupos'], ['herramientas', 'Herramientas'], ['lienzo', 'Lienzo']];
-const ACENTOS = { hoy: '#2DD4BF', asientos: '#38BDF8', horarios: '#34D399', profesorado: '#F472B6', viera: '#FACC15', grupos: '#FB7185', herramientas: '#A3E635', lienzo: '#FB923C' };
+const SECCIONES = [['hoy', 'Hoy'], ['asientos', 'Asientos Alumnado'], ['horarios', 'Horarios Clase'], ['profesorado', 'Profesorado y Materia'], ['viera', 'Proyecto (Personalizar)'], ['grupos', 'Grupos'], ['encargados', 'Encargados'], ['asistencia', 'Asistencia'], ['herramientas', 'Herramientas'], ['lienzo', 'Lienzo']];
+const ACENTOS = { hoy: '#2DD4BF', asientos: '#38BDF8', horarios: '#34D399', profesorado: '#F472B6', viera: '#FACC15', grupos: '#FB7185', herramientas: '#A3E635', lienzo: '#FB923C', encargados: '#818CF8', asistencia: '#F59E0B' };
 const FILA_COLOR = { A: '#38BDF8', B: '#34D399', C: '#F472B6' };
 const NUM_GRUPOS = 6;
 const GRUPO_COLOR = ['#38BDF8', '#34D399', '#FACC15', '#F472B6', '#FB7185', '#A3E635'];
@@ -50,7 +50,13 @@ function datosPorDefecto() {
     configurado: false,
     cursorColor: '#ffffff',
     presets: [1, 5, 10, 15, 20, 30],
-    lienzo: { fondo: '#ffffff', trama: 'liso', color: '#111827', colorMarcador: '#facc15', grosor: 4 }
+    lienzo: { fondo: '#ffffff', trama: 'liso', color: '#111827', colorMarcador: '#facc15', grosor: 4, grosorGoma: 10, tamTexto: 6 },
+    encargados: [],
+    lienzoDibujo: null,
+    idioma: 'es',
+    asistencia: {},
+    cristal: 'normal',
+    barraLienzo: 'abajo'
   };
 }
 
@@ -104,8 +110,21 @@ function normalizarDatos(guardado) {
     trama: ['liso', 'cuadricula', 'rayas'].includes(L.trama) ? L.trama : 'liso',
     color: hex(L.color, '#111827'),
     colorMarcador: hex(L.colorMarcador, '#facc15'),
-    grosor: Math.min(40, Math.max(1, Math.round(Number(L.grosor)) || 4))
+    grosor: Math.min(40, Math.max(1, Math.round(Number(L.grosor)) || 4)),
+    grosorGoma: Math.min(40, Math.max(1, Math.round(Number(L.grosorGoma)) || 10)),
+    tamTexto: Math.min(40, Math.max(1, Math.round(Number(L.tamTexto)) || 6))
   };
+  const A = datos.asistencia && typeof datos.asistencia === 'object' && !Array.isArray(datos.asistencia) ? datos.asistencia : {};
+  datos.asistencia = {};
+  for (const k of Object.keys(A)) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Array.isArray(A[k]) && A[k].length) datos.asistencia[k] = A[k].map(String);
+  if (!['es', 'en', 'de', 'fr'].includes(datos.idioma)) datos.idioma = 'es';
+  if (!['suave', 'normal', 'intenso'].includes(datos.cristal)) datos.cristal = 'normal';
+  if (!['abajo', 'arriba'].includes(datos.barraLienzo)) datos.barraLienzo = 'abajo';
+  if (typeof datos.lienzoDibujo !== 'string' || !datos.lienzoDibujo) datos.lienzoDibujo = null;
+  datos.encargados = (Array.isArray(datos.encargados) ? datos.encargados : [])
+    .filter((f) => Array.isArray(f))
+    .map((f) => [String(f[0] == null ? '' : f[0]).trim(), String(f[1] == null ? '' : f[1]).trim()])
+    .filter(([a, b]) => a || b);
   return datos;
 }
 

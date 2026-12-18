@@ -205,6 +205,20 @@ const Asistente = (() => {
     return bloque('Próximo Proyecto Viera', filas);
   }
 
+  // --- encargados (tarea / alumno)
+  function respEncargados(t, tokens, datos) {
+    const lista = (datos.encargados || []).filter((f) => f[0] || f[1]);
+    if (!lista.length) return 'Todavía no hay encargados. Añádelos con Editar → Modificar Encargados.';
+    const q = tokens.filter((w) => !/^(encarg|tarea|trabajo)/.test(w));
+    const filas = (l) => l.map(([a, b]) => [a || '—', b || 'Sin asignar']);
+    if (q.length) {
+      const coincide = (txt) => norm(txt).split(' ').some((w) => q.some((p) => w === p || (p.length >= 3 && w.startsWith(p))));
+      const hall = lista.filter(([a, b]) => coincide(a) || coincide(b));
+      return hall.length ? bloque('', filas(hall).slice(0, 8)) : 'No encuentro «' + titulo(q.join(' ')) + '» entre los encargados.';
+    }
+    return bloque('Encargados', filas(lista));
+  }
+
   // --- grupos (4 mesas de 4 alumnos)
   function respGrupos(t, tokens, datos) {
     const gs = (datos.grupos || []).map((g, i) => ({ n: i + 1, alumnos: (g || []).map((x) => String(x || '').trim()).filter(Boolean) }));
@@ -225,7 +239,7 @@ const Asistente = (() => {
     return bloque('Grupos', gs.map((g) => ['Grupo ' + g.n, g.alumnos.join(', ') || 'vacío']));
   }
 
-  const SECCION_PALABRAS = { asientos: 'asientos', alumnado: 'asientos', horarios: 'horarios', horario: 'horarios', profesorado: 'profesorado', materia: 'profesorado', viera: 'viera', calendario: 'viera', grupos: 'grupos', grupo: 'grupos', hoy: 'hoy', inicio: 'hoy', herramientas: 'herramientas', temporizador: 'herramientas', sorteo: 'herramientas', lienzo: 'lienzo', dibujar: 'lienzo', dibujo: 'lienzo' };
+  const SECCION_PALABRAS = { asientos: 'asientos', alumnado: 'asientos', horarios: 'horarios', horario: 'horarios', profesorado: 'profesorado', materia: 'profesorado', viera: 'viera', calendario: 'viera', grupos: 'grupos', grupo: 'grupos', hoy: 'hoy', inicio: 'hoy', herramientas: 'herramientas', temporizador: 'herramientas', sorteo: 'herramientas', lienzo: 'lienzo', dibujar: 'lienzo', dibujo: 'lienzo', encargados: 'encargados', encargado: 'encargados', encargada: 'encargados', tareas: 'encargados' };
 
   // --- conversación
   const elegir = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -296,6 +310,13 @@ const Asistente = (() => {
     }
     const np = norm(TEXTO_VIERA);
     if (t.includes('viera') || t.includes('proyecto') || (np.length > 2 && t.includes(np))) { ultimo = 'viera'; return [conProyecto(respViera(t, datos, hoy)), null]; }
+
+    if (/\b(faltan?|faltas|ausent\w*|asistencia)\b/.test(t)) {
+      const k = iso(sinHora(new Date())), l = (datos.asistencia && datos.asistencia[k]) || [];
+      return [l.length ? 'Hoy ' + (l.length === 1 ? 'falta' : 'faltan') + ': ' + l.join(', ') + '.' : 'Hoy no falta nadie según lo marcado en Asistencia.', null];
+    }
+
+    if (/\b(encargad[oa]s?|encargos?|tareas?)\b/.test(t)) return [respEncargados(t, tokens, datos), null];
 
     if (/\bgrup[oa]s?\b/.test(t) || /\bequipos?\b/.test(t)) return [respGrupos(t, tokens, datos), null];
 

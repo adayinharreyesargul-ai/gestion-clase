@@ -143,6 +143,7 @@ function moverIndicador() {
   const ind = $('#indicador');
   ind.style.height = b.offsetHeight + 'px';
   ind.style.transform = 'translateY(' + b.offsetTop + 'px)';
+  if (b.scrollIntoView) b.scrollIntoView({ block: 'nearest' });
 }
 function mostrar(sec) {
   seccion = sec;
@@ -151,7 +152,7 @@ function mostrar(sec) {
   document.querySelectorAll('.pestana').forEach((b) => b.setAttribute('aria-current', String(b.dataset.sec === sec)));
   moverIndicador();
   const cont = $('#contenido');
-  cont.replaceChildren({ hoy: renderHoy, herramientas: renderHerramientas, asientos: renderAsientos, horarios: renderHorarios, profesorado: renderProfesorado, viera: renderViera, grupos: renderGrupos, lienzo: Lienzo.render }[sec]());
+  cont.replaceChildren({ hoy: renderHoy, herramientas: renderHerramientas, asientos: renderAsientos, horarios: renderHorarios, profesorado: renderProfesorado, viera: renderViera, grupos: renderGrupos, lienzo: Lienzo.render, encargados: renderEncargados, asistencia: renderAsistencia }[sec]());
   cont.scrollTop = 0;
 }
 
@@ -214,6 +215,91 @@ function renderProfesorado() {
   return h('section', { class: 'seccion' }, cab('Profesorado y Materia', lista.length + ' profesores'), cuerpo);
 }
 
+/* ---------- Asistencia (pasar lista) ---------- */
+let asisFecha = null;
+function renderAsistencia() {
+  if (!asisFecha) asisFecha = hoyReal();
+  const k = iso(asisFecha), mes = k.slice(0, 7), todos = todosAlumnos();
+  const dia = () => (datos.asistencia[k] || []);
+  const faltasMes = (n) => Object.keys(datos.asistencia).filter((d) => d.startsWith(mes) && datos.asistencia[d].includes(n)).length;
+  const ir = (n) => { asisFecha = sumarDias(asisFecha, n); Sonido.tic(); mostrar('asistencia'); };
+  const resumen = h('p', { class: 'asis-resumen' });
+  const pintarResumen = () => { const f = dia().filter((n) => todos.includes(n)).length; resumen.textContent = (todos.length - f) + ' presentes · ' + f + ' ausentes'; };
+  const celdas = todos.map((n) => {
+    const estado = h('span', { class: 'asis-estado' });
+    const veces = h('span', { class: 'asis-veces', title: 'Faltas este mes' });
+    const c = h('button', { class: 'asis-celda reveal', type: 'button', style: '--k:' + colorAlumno(n) },
+      h('div', { class: 'avatar' }, inic(n)), h('span', { class: 'asis-nombre', title: n }, n), veces, estado);
+    const pintar = () => {
+      const falta = dia().includes(n);
+      c.classList.toggle('falta', falta); c.setAttribute('aria-pressed', String(falta));
+      estado.textContent = falta ? 'Falta' : 'Presente';
+      const m = faltasMes(n); veces.textContent = m ? String(m) : ''; veces.hidden = !m;
+    };
+    c.addEventListener('click', () => {
+      const l = new Set(dia());
+      if (l.has(n)) l.delete(n); else l.add(n);
+      if (l.size) datos.asistencia[k] = [...l]; else delete datos.asistencia[k];
+      guardar(); Sonido.clic(); pintar(); pintarResumen();
+    });
+    pintar();
+    return c;
+  });
+  const fecha = mayus(DIAS_LARGO[wd(asisFecha)]) + ' ' + asisFecha.getDate() + ' ' + MESES[asisFecha.getMonth()];
+  const acciones = h('div', { style: 'display:flex;gap:.5rem;flex-wrap:wrap' },
+    btn('‹', () => ir(-1), 'Día anterior'), btn('Hoy', () => { asisFecha = hoyReal(); Sonido.tic(); mostrar('asistencia'); }, 'Ir a hoy'), btn('›', () => ir(1), 'Día siguiente'),
+    btn('Todos presentes', () => pedirPassword(() => { delete datos.asistencia[k]; guardar(); mostrar('asistencia'); }), 'Todos presentes'));
+  const cuerpo = todos.length
+    ? h('div', { class: 'sec-cuerpo' }, resumen, h('div', { class: 'asis-grid' }, celdas))
+    : h('p', { class: 'vacio' }, 'Primero escribe los nombres en Asientos');
+  pintarResumen();
+  return h('section', { class: 'seccion' }, cab('Asistencia', fecha, acciones), cuerpo);
+}
+
+let encPrevio = null;
+function guardarEncargados(msg) {
+  guardar(); mostrar('encargados'); toast(msg);
+}
+function rotarEncargados() {
+  const l = datos.encargados, n = l.map((f) => f[1]);
+  if (n.filter(Boolean).length < 2) { toast('Hacen falta al menos 2 alumnos asignados'); return; }
+  encPrevio = n.slice();
+  l.forEach((f, i) => { f[1] = n[(i - 1 + n.length) % n.length]; });
+  Sonido.clic(); guardarEncargados('Encargados rotados: cada alumno pasa a la tarea siguiente');
+}
+function mezclarEncargados() {
+  const l = datos.encargados, n = l.map((f) => f[1]);
+  if (n.filter(Boolean).length < 2) { toast('Hacen falta al menos 2 alumnos asignados'); return; }
+  encPrevio = n.slice();
+  for (let i = n.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [n[i], n[j]] = [n[j], n[i]]; }
+  l.forEach((f, i) => { f[1] = n[i]; });
+  Sonido.mezcla(); setTimeout(Sonido.ok, 320); guardarEncargados('Encargados mezclados al azar');
+}
+function deshacerEncargados() {
+  if (!encPrevio || encPrevio.length !== datos.encargados.length) { encPrevio = null; return; }
+  datos.encargados.forEach((f, i) => { f[1] = encPrevio[i]; });
+  encPrevio = null; Sonido.clic(); guardarEncargados('Cambio deshecho');
+}
+function renderEncargados() {
+  const lista = datos.encargados.filter(([t, n]) => (t || '').trim() || (n || '').trim());
+  const celdas = [h('div', { class: 'enc-th' }, 'Tarea o trabajo'), h('div', { class: 'enc-th' }, 'Alumno/a')];
+  lista.forEach(([t, n], i) => {
+    const estilo = '--m:' + (colorMateria(t) || ACENTOS.encargados) + ';--i:' + Math.min(i, 10);
+    celdas.push(h('div', { class: 'enc-celda tarea reveal', style: estilo }, t || '—'));
+    celdas.push(n
+      ? h('div', { class: 'enc-celda alu reveal', style: estilo + ';--c:' + colorAlumno(n) }, h('div', { class: 'avatar' }, inic(n)), h('span', { title: n }, n))
+      : h('div', { class: 'enc-celda alu libre reveal', style: estilo }, h('span', {}, 'Sin asignar')));
+  });
+  const cuerpo = lista.length
+    ? h('div', { class: 'enc-tabla sec-cuerpo' }, celdas)
+    : h('p', { class: 'vacio' }, 'Aún no hay encargados. Pulsa Editar → Modificar Encargados para añadirlos.');
+  const acciones = lista.length ? h('div', { style: 'display:flex;gap:.5rem;flex-wrap:wrap' },
+    encPrevio ? btn('Deshacer', deshacerEncargados, 'Deshacer el último cambio de encargados') : null,
+    btn('Rotar', () => pedirPassword(rotarEncargados), 'Rotar los encargados: cada alumno pasa a la tarea siguiente'),
+    btn('Mezclar al azar', () => pedirPassword(mezclarEncargados), 'Mezclar los encargados al azar')) : undefined;
+  return h('section', { class: 'seccion' }, cab('Encargados', lista.length + (lista.length === 1 ? ' encargo' : ' encargos'), acciones), cuerpo);
+}
+
 function calendario(y, m, marcados, alPulsar) {
   const offset = wd(new Date(y, m - 1, 1)), dias = new Date(y, m, 0).getDate(), hoy = iso(hoyReal());
   const filas = Math.ceil((offset + dias) / 7);
@@ -242,6 +328,23 @@ function renderViera() {
 
 /* ---------- Extras: color, selector de minutos, búsqueda y luz del cristal ---------- */
 const MATICES = [173, 212, 145, 340, 265];
+function aplicarAspecto() {
+  document.documentElement.dataset.cristal = datos.cristal;
+  document.documentElement.dataset.barra = datos.barraLienzo;
+}
+function dialogoAspecto() {
+  const cuerpo = h('div', {});
+  const grupo = (titulo, ayuda, clave, opciones) => {
+    const fila = h('div', { class: 'seg', role: 'group', 'aria-label': titulo });
+    const marcar = () => fila.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === datos[clave])));
+    opciones.forEach(([v, n]) => fila.append(h('button', { class: 'btn', type: 'button', 'data-v': v, onclick: () => { datos[clave] = v; guardar(); aplicarAspecto(); marcar(); Sonido.tic(); } }, n)));
+    marcar();
+    cuerpo.append(h('h3', { class: 'seg-t' }, titulo), h('p', { class: 'suave' }, ayuda), fila);
+  };
+  grupo('Efecto cristal', 'Intensidad del desenfoque y de los brillos del «liquid glass». «Suave» va mejor en ordenadores lentos.', 'cristal', [['suave', 'Suave'], ['normal', 'Normal'], ['intenso', 'Intenso']]);
+  grupo('Barra del lienzo', 'Dónde se colocan las herramientas del lienzo.', 'barraLienzo', [['abajo', 'Abajo'], ['arriba', 'Arriba']]);
+  dialogo('Aspecto', cuerpo, { texto: 'Listo' });
+}
 function aplicarMatiz() { document.documentElement.style.setProperty('--h', String(datos.matiz)); }
 function ciclarColor() {
   const i = MATICES.indexOf(datos.matiz);
@@ -276,6 +379,7 @@ function abrirPaleta() {
     if (n) base.push({ t: n, s: 'Mesa ' + cod + ', asiento ' + (k + 1) + (enGrupo.has(n) ? ' · Grupo ' + enGrupo.get(n) : ''), f: () => mostrar('asientos') });
   }
   datos.profesorado.forEach(([p, m]) => { if (p || m) base.push({ t: (m || '—') + (p ? ' · ' + p : ''), s: 'Profesorado', f: () => mostrar('profesorado') }); });
+  datos.encargados.forEach(([t, n]) => { if (t || n) base.push({ t: (t || '—') + (n ? ' · ' + n : ''), s: 'Encargados', f: () => mostrar('encargados') }); });
   const campo = h('input', { class: 'campo grande', placeholder: 'Alumno, materia, profesor o sección…', autocomplete: 'off' });
   const lista = h('div', { class: 'resultados' });
   let items = [], sel = 0, d;
@@ -503,6 +607,26 @@ function campoLogo(inicial) {
   const nodo = h('div', { class: 'fila-btn logo-fila' }, btn('Elegir logo…', () => selector.click(), 'Elegir el logo'), btn('Quitar', () => { logo = ''; pintar(); }, 'Quitar el logo'), vista, selector);
   return { nodo, valor: () => logo };
 }
+/* ---------- Idioma ---------- */
+function cambiarIdioma(c) {
+  datos.idioma = c; guardar(); Idioma.poner(c); Sonido.tic();
+}
+function selectorIdioma() {
+  const fila = h('div', { class: 'seg idiomas', role: 'group', 'aria-label': 'Idioma' });
+  const marcar = () => fila.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === datos.idioma)));
+  Idioma.LISTA.forEach(([c, n]) => fila.append(h('button', { class: 'btn', type: 'button', 'data-v': c, lang: c, onclick: () => { cambiarIdioma(c); marcar(); } }, n)));
+  marcar();
+  return fila;
+}
+function construirIdioma() {
+  const boton = $('#btn-idioma'), menu = $('#menu-idioma');
+  const cerrar = () => { menu.hidden = true; boton.setAttribute('aria-expanded', 'false'); };
+  const marcar = () => menu.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === datos.idioma)));
+  Idioma.LISTA.forEach(([c, n]) => menu.append(h('button', { class: 'idioma-op', type: 'button', 'data-v': c, lang: c, onclick: () => { cambiarIdioma(c); marcar(); cerrar(); } }, h('b', {}, c.toUpperCase()), n)));
+  boton.addEventListener('click', () => { const abrir = menu.hidden; Sonido.clic(); menu.hidden = !abrir; boton.setAttribute('aria-expanded', String(abrir)); if (abrir) marcar(); });
+  document.addEventListener('mousedown', (e) => { if (!e.target.closest('#menu-idioma') && !e.target.closest('#btn-idioma')) cerrar(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrar(); });
+}
 function asistenteInicial() {
   const velo = h('div', { class: 'velo' });
   const nombre = h('input', { class: 'campo', placeholder: 'Nombre del centro (opcional)', autocomplete: 'off' });
@@ -524,7 +648,7 @@ function asistenteInicial() {
     toast('Todo listo');
   });
   [c1, c2].forEach((i) => i.addEventListener('keydown', (e) => { if (e.key === 'Enter') empezar.click(); }));
-  caja.append(h('h2', {}, 'Bienvenido'), h('p', { class: 'suave' }, 'Vamos a dejarlo listo. El nombre y el logo del centro saldrán abajo en la pantalla (puedes cambiarlos cuando quieras).'),
+  caja.append(h('p', { class: 'suave' }, 'Idioma · Language · Sprache · Langue'), selectorIdioma(), h('h2', {}, 'Bienvenido'), h('p', { class: 'suave' }, 'Vamos a dejarlo listo. El nombre y el logo del centro saldrán abajo en la pantalla (puedes cambiarlos cuando quieras).'),
     nombre, logo.nodo, h('p', { class: 'suave' }, 'Elige una contraseña: se pedirá cada vez que alguien quiera cambiar datos.'), c1, c2, error, h('div', { class: 'pie' }, empezar));
   velo.append(caja); document.body.append(velo); Sonido.abrir(); nombre.focus();
 }
@@ -588,10 +712,14 @@ function renderHoy() {
   const clases = fila
     ? HORAS.map((hr, r) => { const m = (fila[r] || '').trim(); return h('div', { class: 'hoy-fila' + (m ? '' : ' vacia'), style: m ? '--m:' + colorMateria(m) : null }, h('span', { class: 'hoy-hora' }, hr), h('span', { class: 'hoy-mat' }, m || 'Libre')); })
     : [h('p', { class: 'vacio' }, 'Hoy es ' + DIAS_LARGO[idx] + ': no hay clase.')];
+  const enc = datos.encargados.filter(([t, n]) => t || n).slice(0, 5);
+  const aus = datos.asistencia[iso(hoy)] || [];
   const etqViera = TEXTO_VIERA + (dif > 0 ? ' · en ' + dif + (dif === 1 ? ' día' : ' días') : '');
   return h('section', { class: 'seccion' }, cab(mayus(DIAS_LARGO[idx]) + ' ' + hoy.getDate(), MESES[hoy.getMonth()] + ' ' + hoy.getFullYear()),
     h('div', { class: 'hoy-grid sec-cuerpo' }, h('div', { class: 'hoy-clases' }, clases),
       h('div', { class: 'hoy-datos' }, h('div', { class: 'hoy-duo' }, dato(String(alumnos), 'Alumnos'), dato(String(plazas - alumnos), 'Asientos libres')),
+        aus.length ? h('div', { class: 'dato avisos enc-hoy' }, h('span', {}, 'Ausentes hoy'), h('p', {}, aus.join(', '))) : null,
+        enc.length ? h('div', { class: 'dato avisos enc-hoy' }, h('span', {}, 'Encargados'), enc.map(([t, n]) => h('p', {}, h('b', {}, t || '—'), ' · ' + (n || 'sin asignar')))) : null,
         dato(dif === 0 ? 'Hoy' : prox ? prox.getDate() + ' ' + MESES[prox.getMonth()].slice(0, 3) : '—', etqViera, 'verde'),
         h('div', { class: 'dato avisos' }, h('span', {}, 'Avisos'), h('p', {}, datos.avisos || 'Sin avisos. Puedes añadirlos con la llave de arriba a la derecha → Avisos de la clase.')))));
 }
@@ -619,23 +747,178 @@ function alternarTemp() {
 function ponerTiempo(seg) {
   Sonido.clic(); pararTemp(); temp.total = temp.resto = seg; if (temp.el) temp.el.classList.remove('fin'); pintarReloj(); textoBtnTemp('Iniciar'); }
 
-function mostrarNombre(caja, n) { caja.textContent = n; caja.style.setProperty('--c', colorAlumno(n)); caja.classList.add('lleno'); }
-function sortear(caja, info) {
+/* ---------- Dado 3D, moneda 3D y sorteo animado ---------- */
+const sinMovimiento = () => document.documentElement.classList.contains('ligero') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const aleatorio = (a, b) => a + Math.random() * (b - a);
+const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+// Giro del cubo que deja cada cara de frente: [rotateX, rotateY]
+const GIRO_DADO = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] };
+const FACETA = { 1: 'rotateY(0deg)', 2: 'rotateY(90deg)', 3: 'rotateX(90deg)', 4: 'rotateX(-90deg)', 5: 'rotateY(-90deg)', 6: 'rotateY(180deg)' };
+
+function crearDado() {
+  const caras = [1, 2, 3, 4, 5, 6].map((n) => h('div', { class: 'dado-cara', style: '--t:' + FACETA[n] },
+    Array.from({ length: 9 }, (_, i) => h('i', { class: PIPS[n].includes(i) ? 'pip' : '' }))));
+  const cubo = h('div', { class: 'dado-cubo' }, ...caras);
+  const salto = h('div', { class: 'dado-salto' }, cubo);
+  const sombra = h('div', { class: 'dado-sombra' });
+  const nodo = h('div', { class: 'dado-escena', 'aria-hidden': 'true' }, salto, sombra);
+  const estado = { x: -24, y: 32, girando: false };
+  cubo.style.transform = 'rotateX(-24deg) rotateY(32deg)'; // reposo inicial: se ven tres caras
+  return { nodo, cubo, salto, sombra, estado };
+}
+function tirarDado(d, res) {
+  if (d.estado.girando) return;
+  d.estado.girando = true;
+  const n = 1 + Math.floor(Math.random() * 6), [fx, fy] = GIRO_DADO[n];
+  const quieto = sinMovimiento(), dur = quieto ? 200 : 1500 + Math.random() * 300;
+  const x0 = d.estado.x, y0 = d.estado.y;
+  const x1 = fx + 360 * (2 + Math.floor(Math.random() * 2)) * (Math.random() < 0.5 ? 1 : -1);
+  const y1 = fy + 360 * (2 + Math.floor(Math.random() * 2)) * (Math.random() < 0.5 ? 1 : -1);
+  res.textContent = ''; res.classList.remove('pop');
+  Sonido.clic();
+  let ticks = 0; const tic = setInterval(() => { if (++ticks < 9) Sonido.tic(); }, dur / 9);
+  const g = d.cubo.animate([
+    { transform: 'rotateX(' + x0 + 'deg) rotateY(' + y0 + 'deg) rotateZ(0deg)' },
+    { transform: 'rotateX(' + (x0 + (x1 - x0) * 0.55) + 'deg) rotateY(' + (y0 + (y1 - y0) * 0.55) + 'deg) rotateZ(18deg)', offset: 0.55 },
+    { transform: 'rotateX(' + x1 + 'deg) rotateY(' + y1 + 'deg) rotateZ(0deg)' }
+  ], { duration: dur, easing: 'cubic-bezier(.2,.7,.25,1)', fill: 'forwards' });
+  const sal = quieto ? null : d.salto.animate([
+    { transform: 'translateY(0) scale(1)' },
+    { transform: 'translateY(-5.2rem) scale(1.18)', offset: 0.32, easing: 'cubic-bezier(.5,0,.9,.6)' },
+    { transform: 'translateY(0) scale(1)', offset: 0.62 },
+    { transform: 'translateY(-1.1rem) scale(1.04)', offset: 0.78, easing: 'cubic-bezier(.5,0,.9,.6)' },
+    { transform: 'translateY(0) scale(1)', offset: 0.92 },
+    { transform: 'translateY(-.25rem)', offset: 0.96 },
+    { transform: 'translateY(0)' }
+  ], { duration: dur, fill: 'forwards' });
+  const som = quieto ? null : d.sombra.animate([
+    { transform: 'scale(1)', opacity: 0.55 }, { transform: 'scale(.5)', opacity: 0.2, offset: 0.32 }, { transform: 'scale(1)', opacity: 0.55, offset: 0.62 },
+    { transform: 'scale(.8)', opacity: 0.4, offset: 0.78 }, { transform: 'scale(1)', opacity: 0.55 }
+  ], { duration: dur, fill: 'forwards' });
+  g.onfinish = () => {
+    clearInterval(tic);
+    d.estado.x = fx; d.estado.y = fy;
+    d.cubo.style.transform = 'rotateX(' + fx + 'deg) rotateY(' + fy + 'deg)';
+    [g, sal, som].forEach((a) => a && a.cancel());
+    d.estado.girando = false;
+    res.textContent = String(n); res.style.setProperty('--c', '#38BDF8'); res.classList.add('pop'); Sonido.ok();
+  };
+}
+
+function svgNodo(cuerpo) { const t = document.createElement('template'); t.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true">' + cuerpo + '</svg>'; return t.content.firstChild; }
+const DIBUJO_CARA = '<circle cx="50" cy="50" r="40" fill="none" stroke="currentColor" stroke-width="3" opacity=".55"/><circle cx="50" cy="50" r="34" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 4" opacity=".5"/>'
+  + '<circle cx="50" cy="52" r="20" fill="currentColor" opacity=".92"/><circle cx="43" cy="47" r="3.2" fill="#fff6c8"/><circle cx="57" cy="47" r="3.2" fill="#fff6c8"/><path d="M41 57q9 9 18 0" fill="none" stroke="#fff6c8" stroke-width="3.2" stroke-linecap="round"/>'
+  + '<path d="M30 28q4-9 14-10M70 28q-4-9-14-10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" opacity=".8"/>';
+const DIBUJO_CRUZ = '<circle cx="50" cy="50" r="40" fill="none" stroke="currentColor" stroke-width="3" opacity=".55"/><circle cx="50" cy="50" r="34" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 4" opacity=".5"/>'
+  + '<path d="M43 20h14v23h23v14H57v23H43V57H20V43h23z" fill="currentColor" opacity=".92"/><circle cx="50" cy="50" r="5" fill="#fff6c8"/>'
+  + '<g fill="currentColor" opacity=".8"><circle cx="24" cy="24" r="3"/><circle cx="76" cy="24" r="3"/><circle cx="24" cy="76" r="3"/><circle cx="76" cy="76" r="3"/></g>';
+
+function crearMoneda() {
+  const canto = Array.from({ length: 7 }, (_, i) => h('div', { class: 'moneda-canto', style: '--z:' + ((i - 3) * 2) + 'px' }));
+  const a = h('div', { class: 'moneda-cara cara-a' }, svgNodo(DIBUJO_CARA));
+  const b = h('div', { class: 'moneda-cara cara-b' }, svgNodo(DIBUJO_CRUZ));
+  const disco = h('div', { class: 'moneda-disco' }, ...canto, a, b);
+  const salto = h('div', { class: 'moneda-salto' }, disco);
+  const sombra = h('div', { class: 'moneda-sombra' });
+  const nodo = h('div', { class: 'moneda-escena', 'aria-hidden': 'true' }, salto, sombra);
+  const estado = { lado: 0, girando: false };
+  return { nodo, disco, salto, sombra, estado };
+}
+function tirarMoneda(m, res) {
+  if (m.estado.girando) return;
+  m.estado.girando = true;
+  const cara = Math.random() < 0.5, final = cara ? 0 : 180;
+  const quieto = sinMovimiento(), dur = quieto ? 200 : 1900;
+  const vueltas = 360 * (5 + Math.floor(Math.random() * 3));
+  const desde = m.estado.lado;
+  res.textContent = ''; res.classList.remove('pop');
+  Sonido.clic();
+  const tics = [0.3, 0.45, 0.58, 0.7, 0.8, 0.88, 0.94].map((f) => setTimeout(Sonido.tic, dur * f));
+  const g = m.disco.animate([
+    { transform: 'rotateX(' + desde + 'deg)' },
+    { transform: 'rotateX(' + (desde + (vueltas + final - desde) * 0.5) + 'deg)', offset: 0.45 },
+    { transform: 'rotateX(' + (vueltas + final) + 'deg)' }
+  ], { duration: dur, easing: 'cubic-bezier(.25,.6,.3,1)', fill: 'forwards' });
+  const sal = quieto ? null : m.salto.animate([
+    { transform: 'translateY(0) scale(1)' },
+    { transform: 'translateY(-6.4rem) scale(1.45)', offset: 0.42, easing: 'cubic-bezier(.5,0,.9,.55)' },
+    { transform: 'translateY(0) scale(1)', offset: 0.82 },
+    { transform: 'translateY(-1rem) scale(1.06)', offset: 0.9, easing: 'cubic-bezier(.5,0,.9,.55)' },
+    { transform: 'translateY(0) scale(1)', offset: 0.97 },
+    { transform: 'translateY(0)' }
+  ], { duration: dur, fill: 'forwards' });
+  const som = quieto ? null : m.sombra.animate([
+    { transform: 'scale(1)', opacity: 0.5 }, { transform: 'scale(.4)', opacity: 0.15, offset: 0.42 }, { transform: 'scale(1)', opacity: 0.5, offset: 0.82 },
+    { transform: 'scale(.85)', opacity: 0.38, offset: 0.9 }, { transform: 'scale(1)', opacity: 0.5 }
+  ], { duration: dur, fill: 'forwards' });
+  g.onfinish = () => {
+    tics.forEach(clearTimeout);
+    m.estado.lado = final;
+    m.disco.style.transform = 'rotateX(' + final + 'deg)';
+    [g, sal, som].forEach((x) => x && x.cancel());
+    m.estado.girando = false;
+    res.textContent = cara ? 'Cara' : 'Cruz'; res.style.setProperty('--c', '#FACC15'); res.classList.add('pop'); Sonido.ok();
+    if (!quieto) m.disco.animate([{ filter: 'brightness(1.6)' }, { filter: 'brightness(1)' }], { duration: 500 });
+  };
+}
+
+function mostrarNombre(caja, n, animar) {
+  const t = h('span', { class: 'sorteo-txt' }, n);
+  caja.replaceChildren(t); caja.style.setProperty('--c', colorAlumno(n)); caja.classList.add('lleno');
+  if (animar && !sinMovimiento()) t.animate([{ transform: 'translateY(55%) scale(.9)', opacity: 0, filter: 'blur(5px)' }, { transform: 'none', opacity: 1, filter: 'blur(0)' }], { duration: animar, easing: 'cubic-bezier(.2,.8,.3,1)' });
+}
+// Confeti que sale del centro del sorteo
+function confeti(capa, color) {
+  if (sinMovimiento()) return;
+  const cols = [color, '#FACC15', '#38BDF8', '#F472B6', '#34D399', '#FB923C', '#A78BFA'];
+  const r = capa.getBoundingClientRect();
+  for (let i = 0; i < 46; i++) {
+    const p = h('i', { class: 'confeti-p' });
+    const w = aleatorio(.35, .7), ang = aleatorio(0, Math.PI * 2), dist = aleatorio(.5, 1) * Math.max(r.width, r.height) * 0.62;
+    p.style.cssText = 'left:50%;top:50%;width:' + w + 'rem;height:' + (w * aleatorio(.4, 1.1)) + 'rem;background:' + cols[i % cols.length] + ';border-radius:' + (Math.random() < 0.3 ? '50%' : '.1rem');
+    capa.append(p);
+    const dx = Math.cos(ang) * dist, dy = Math.sin(ang) * dist * 0.8 - 40;
+    p.animate([
+      { transform: 'translate(-50%,-50%) scale(.2) rotate(0)', opacity: 1 },
+      { transform: 'translate(calc(-50% + ' + dx + 'px),calc(-50% + ' + dy + 'px)) scale(1) rotate(' + aleatorio(-260, 260) + 'deg)', opacity: 1, offset: 0.55 },
+      { transform: 'translate(calc(-50% + ' + dx * 1.05 + 'px),calc(-50% + ' + (dy + 150) + 'px)) scale(.8) rotate(' + aleatorio(-420, 420) + 'deg)', opacity: 0 }
+    ], { duration: aleatorio(1100, 1700), easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' }).onfinish = () => p.remove();
+  }
+  const onda = h('i', { class: 'sorteo-onda' }); onda.style.setProperty('--c', color); capa.append(onda);
+  onda.animate([{ transform: 'translate(-50%,-50%) scale(.2)', opacity: .8 }, { transform: 'translate(-50%,-50%) scale(2.2)', opacity: 0 }], { duration: 900, easing: 'ease-out' }).onfinish = () => onda.remove();
+}
+let sorteando = false;
+function sortear(caja, info, capa) {
+  if (sorteando) return;
   const todos = todosAlumnos();
   if (!todos.length) { caja.textContent = 'No hay alumnos escritos'; return; }
   let pool = todos.filter((n) => !yaSalieron.has(n));
   if (!pool.length) { yaSalieron.clear(); pool = todos; toast('Ya han salido todos: empezamos otra vez'); }
-  let i = 0;
-  const t = setInterval(() => {
-    Sonido.tic(); mostrarNombre(caja, todos[Math.floor(Math.random() * todos.length)]);
-    if (++i > 14) {
-      clearInterval(t);
-      const elegido = pool[Math.floor(Math.random() * pool.length)];
-      yaSalieron.add(elegido); mostrarNombre(caja, elegido); Sonido.ok();
+  const elegido = pool[Math.floor(Math.random() * pool.length)];
+  sorteando = true; caja.classList.remove('pop', 'ganador'); caja.classList.add('girando');
+  const quieto = sinMovimiento(), pasos = quieto ? 6 : 24;
+  let i = 0, previo = '';
+  const paso = () => {
+    const ultimo = i >= pasos;
+    let n = elegido;
+    if (!ultimo) { do { n = todos[Math.floor(Math.random() * todos.length)]; } while (todos.length > 1 && n === previo); }
+    previo = n;
+    // La rueda se frena poco a poco: cada nombre aguanta más que el anterior
+    const espera = quieto ? 70 : 55 + Math.pow(i / pasos, 2.6) * 380;
+    mostrarNombre(caja, n, Math.min(espera, 170));
+    if (!ultimo) Sonido.tic();
+    if (ultimo) {
+      caja.classList.remove('girando'); caja.classList.add('ganador');
+      yaSalieron.add(elegido); Sonido.ok(); setTimeout(Sonido.ok, 160);
       caja.classList.remove('pop'); void caja.offsetWidth; caja.classList.add('pop');
+      confeti(capa, colorAlumno(elegido));
       info.textContent = yaSalieron.size + ' de ' + todos.length + ' ya han salido';
+      sorteando = false;
+      return;
     }
-  }, 80);
+    i++; setTimeout(paso, espera);
+  };
+  paso();
 }
 
 async function copiaGuardar() { if (await window.api.copiaGuardar(JSON.stringify(datos, null, 2))) { Sonido.ok(); toast('Copia guardada'); } }
@@ -646,7 +929,7 @@ async function copiaCargarAhora() {
       const nuevo = normalizarDatos(JSON.parse(t));
       if (!nuevo.configurado) { nuevo.centro = datos.centro; nuevo.clave = datos.clave; nuevo.proyecto = datos.proyecto; nuevo.configurado = datos.configurado; }
       datos = nuevo; guardar(); aplicarNombres(); aplicarCentro();
-      aplicarTema(datos.tema); aplicarLigero(); aplicarMenu(); mostrar(seccion); toast('Copia cargada');
+      aplicarTema(datos.tema); aplicarLigero(); aplicarMenu(); aplicarAspecto(); mostrar(seccion); toast('Copia cargada');
     } catch (e) { toast('Ese archivo no es una copia válida'); }
 }
 function copiaCargar() { pedirPassword(copiaCargarAhora); }
@@ -659,14 +942,21 @@ function renderHerramientas() {
   const minutos = h('input', { class: 'campo corto', type: 'number', min: '1', max: '180', placeholder: 'min', value: String(Math.round(temp.total / 60)) });
   const presets = datos.presets.map((m) => btn(m + ' min', () => ponerTiempo(m * 60), m + ' minutos'));
   const caja = h('div', { class: 'sorteo-nombre' }, '¿A quién le toca?');
+  const capaConfeti = h('div', { class: 'confeti-capa', 'aria-hidden': 'true' });
+  const cajaSorteo = h('div', { class: 'sorteo-wrap' }, caja, capaConfeti);
+  const dado = crearDado(), moneda = crearMoneda();
+  const resultado = h('div', { class: 'dado-res', 'aria-live': 'polite' });
+  const escenario = h('div', { class: 'dado-escenario' }, dado.nodo, moneda.nodo);
   const info = h('p', { class: 'sorteo-info' }, yaSalieron.size ? yaSalieron.size + ' ya han salido' : '');
   return h('section', { class: 'seccion' }, cab('Herramientas', 'Temporizador, sorteo y copia'),
     h('div', { class: 'herr-grid sec-cuerpo' },
       h('div', { class: 'panel-h' }, h('h2', {}, 'Temporizador'), reloj, barraT,
         h('div', { class: 'fila-btn' }, h('button', { class: 'btn primario', id: 'btn-temp', type: 'button', onclick: alternarTemp }, temp.id ? 'Pausar' : 'Iniciar'), btn('Reiniciar', () => ponerTiempo(temp.total), 'Reiniciar')),
         h('div', { class: 'fila-btn' }, ...presets, stepper(minutos, 1, 180), btn('Poner', () => { const m = Math.max(1, Math.min(180, +minutos.value || 0)); if (minutos.value) ponerTiempo(m * 60); }, 'Poner minutos'))),
-      h('div', { class: 'panel-h' }, h('h2', {}, 'Sorteo de alumnos'), caja, info,
-        h('div', { class: 'fila-btn' }, h('button', { class: 'btn primario', type: 'button', onclick: () => sortear(caja, info) }, 'Sortear alumno'), btn('Reiniciar', () => { yaSalieron.clear(); info.textContent = ''; caja.className = 'sorteo-nombre'; caja.textContent = '¿A quién le toca?'; }, 'Reiniciar el sorteo'))),
+      h('div', { class: 'panel-h' }, h('h2', {}, 'Sorteo de alumnos'), cajaSorteo, info,
+        h('div', { class: 'fila-btn' }, h('button', { class: 'btn primario', type: 'button', onclick: () => sortear(caja, info, capaConfeti) }, 'Sortear alumno'), btn('Reiniciar', () => { yaSalieron.clear(); info.textContent = ''; if (sorteando) return; caja.className = 'sorteo-nombre'; caja.textContent = '¿A quién le toca?'; }, 'Reiniciar el sorteo'))),
+      h('div', { class: 'panel-h' }, h('h2', {}, 'Dado y moneda'), escenario, resultado,
+        h('div', { class: 'fila-btn' }, h('button', { class: 'btn primario', type: 'button', onclick: () => tirarDado(dado, resultado) }, 'Tirar dado'), btn('Cara o cruz', () => tirarMoneda(moneda, resultado), 'Cara o cruz'))),
       h('div', { class: 'panel-h copia' }, h('h2', {}, 'Copia de seguridad'), h('p', {}, 'Guarda todos los datos en un archivo, por seguridad o para llevarlos a otro ordenador. Al cargar una copia se sustituyen los datos actuales.'),
         h('div', { class: 'fila-btn' }, btn('Guardar copia…', copiaGuardar, 'Guardar copia de seguridad'), btn('Cargar copia…', copiaCargar, 'Cargar copia de seguridad')))));
 }
@@ -689,7 +979,8 @@ document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); abrirPaleta(); return; }
   if (e.key === 'F11') { e.preventDefault(); window.api.pantallaCompleta(); return; }
   const escribiendo = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
-  if (/^[1-9]$/.test(e.key) && SECCIONES[+e.key - 1] && !escribiendo && !document.querySelector('.velo') && !e.ctrlKey && !e.altKey) { Sonido.nav(+e.key - 1); mostrar(SECCIONES[+e.key - 1][0]); }
+  const ix = e.key === '0' ? 9 : +e.key - 1;
+  if (/^[0-9]$/.test(e.key) && SECCIONES[ix] && !escribiendo && !document.querySelector('.velo') && !e.ctrlKey && !e.altKey) { Sonido.nav(ix); mostrar(SECCIONES[ix][0]); }
 });
 
 /* ---------- Diálogos y editores (protegidos con contraseña) ---------- */
@@ -802,6 +1093,32 @@ function editorProfesorado() {
   filas[0][0].focus();
 }
 
+function editorEncargados() {
+  mostrar('encargados');
+  const filas = [], caja = h('div');
+  const nombres = new Set();
+  for (const cod of codigosMesas()) (datos.nombres[cod] || []).forEach((n) => { if (n && n.trim()) nombres.add(n.trim()); });
+  datos.grupos.forEach((g) => g.forEach((n) => { if (n && n.trim()) nombres.add(n.trim()); }));
+  const sugerencias = h('datalist', { id: 'dl-alumnos' }, [...nombres].sort((x, y) => x.localeCompare(y, 'es')).map((n) => h('option', { value: n })));
+  const anadir = (t = '', n = '') => {
+    const e1 = h('input', { class: 'campo', value: t, placeholder: 'Tarea o trabajo', 'aria-label': 'Tarea o trabajo' });
+    const e2 = h('input', { class: 'campo', value: n, placeholder: 'Alumno/a', 'aria-label': 'Alumno o alumna', list: 'dl-alumnos' });
+    const par = [e1, e2];
+    const fila = h('div', { class: 'ed-prof' }, e1, e2, h('button', { class: 'x', type: 'button', 'aria-label': 'Quitar', onclick: () => { fila.remove(); filas.splice(filas.indexOf(par), 1); } }, '✕'));
+    filas.push(par); caja.append(fila);
+    return e1;
+  };
+  datos.encargados.forEach(([t, n]) => anadir(t, n));
+  if (!filas.length) anadir();
+  const cab2 = h('div', { class: 'ed-prof ed-enc-cab' }, h('span', {}, 'Tarea o trabajo'), h('span', {}, 'Alumno/a'), h('span'));
+  const cuerpo = h('div', {}, cab2, caja, btn('+  Añadir encargo', () => anadir().focus()), sugerencias);
+  dialogo('Modificar encargados', cuerpo, { guardar: () => {
+    datos.encargados = filas.map(([a, b]) => [a.value.trim(), b.value.trim()]).filter(([a, b]) => a || b);
+    guardar(); mostrar('encargados'); toast('Encargados guardados');
+  } });
+  filas[0][0].focus();
+}
+
 function editorViera() {
   mostrar('viera');
   const marcados = { ...datos.viera };
@@ -853,8 +1170,11 @@ function editorCopia() {
 }
 
 /* ---------- Lápiz (abajo a la derecha) ---------- */
-const ACCIONES = [['Modificar Nombres', editorNombres], ['Modificar Número de Mesas', editorCapacidad], ['Modificar Horarios', editorHorarios], ['Modificar Profesorado O Materia', editorProfesorado], ['Modificar planing del proyecto', editorViera], ['Editar grupos', editorGrupos]];
-const ACCIONES_EXTRA = [['Avisos de la clase', editorAvisos], ['Tiempos del temporizador', editorTiempos], ['Mezclar grupos al azar', mezclarGrupos], ['Copia de seguridad', editorCopia], ['Cambiar color de la app', ciclarColor, true], ['Color del puntero', ciclarColorPuntero, true], ['Cursor y color', dialogoCursor, true], ['Nombre y logo del centro', editorCentro], ['Nombre del proyecto', editorProyecto], ['Cambiar contraseña', dialogoCambiarClave, true]];
+const ACCIONES = [['Modificar Nombres', editorNombres], ['Modificar Número de Mesas', editorCapacidad], ['Modificar Horarios', editorHorarios], ['Modificar Profesorado O Materia', editorProfesorado], ['Modificar planing del proyecto', editorViera], ['Editar grupos', editorGrupos], ['Modificar Encargados', editorEncargados]];
+// Ajustes: lo más importante primero (seguridad y datos del centro), después lo habitual y al final los atajos
+const ACCIONES_EXTRA = [['Cambiar contraseña', dialogoCambiarClave, true], ['Nombre y logo del centro', editorCentro], ['Nombre del proyecto', editorProyecto], ['Copia de seguridad', editorCopia], ['Avisos de la clase', editorAvisos], ['Tiempos del temporizador', editorTiempos], ['Mezclar grupos al azar', mezclarGrupos], ['Rotar encargados', rotarEncargados], ['Mezclar encargados al azar', mezclarEncargados]];
+// Estética: todo lo que cambia el aspecto de la app
+const ACCIONES_ESTETICA = [['Cambiar color de la app', ciclarColor], ['Aspecto: cristal y barra del lienzo', dialogoAspecto], ['Color del puntero', ciclarColorPuntero], ['Cursor y color', dialogoCursor]];
 function abrirDial(a) {
   const era = $('#dial').classList.contains('abierto');
   if (a === era) return;
@@ -879,6 +1199,20 @@ function construirExtra() {
   ACCIONES_EXTRA.forEach(([txt, fn, libre], i) => $('#menu-extra').append(h('button', { class: 'pill', style: '--i:' + i, onclick: () => { abrirExtra(false); if (libre) fn(); else pedirPassword(fn); } }, txt)));
   $('#btn-extra').addEventListener('click', () => abrirExtra(!$('#menu-extra').classList.contains('abierto')));
   document.addEventListener('mousedown', (e) => { if (!e.target.closest('#menu-extra') && !e.target.closest('#btn-extra')) abrirExtra(false); });
+}
+
+function abrirEstetica(a) {
+  const era = $('#menu-estetica').classList.contains('abierto');
+  if (a === era) return;
+  if (a) Sonido.abrir(); else Sonido.cerrar();
+  $('#menu-estetica').classList.toggle('abierto', a);
+  $('#btn-estetica').setAttribute('aria-expanded', String(a));
+}
+function construirEstetica() {
+  ACCIONES_ESTETICA.forEach(([txt, fn], i) => $('#menu-estetica').append(h('button', { class: 'pill', style: '--i:' + i, onclick: () => { abrirEstetica(false); fn(); } }, txt)));
+  $('#btn-estetica').addEventListener('click', () => abrirEstetica(!$('#menu-estetica').classList.contains('abierto')));
+  document.addEventListener('mousedown', (e) => { if (!e.target.closest('#menu-estetica') && !e.target.closest('#btn-estetica')) abrirEstetica(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') abrirEstetica(false); });
 }
 
 /* ---------- Asistente (chat) ---------- */
@@ -991,8 +1325,8 @@ const Voz = {
       catch (e) { if (this.token !== t) return; toast(e.message + ' Uso la voz del sistema.'); }
     }
     const u = new SpeechSynthesisUtterance(texto);
-    u.lang = 'es-ES';
-    const v = speechSynthesis.getVoices().find((x) => x.lang.toLowerCase().startsWith('es'));
+    u.lang = Idioma.voz();
+    const v = speechSynthesis.getVoices().find((x) => x.lang.toLowerCase().startsWith(Idioma.voz().slice(0, 2)));
     if (v) u.voice = v;
     u.onend = u.onerror = fin;
     speechSynthesis.speak(u);
@@ -1072,13 +1406,15 @@ function construirChat() {
   aplicarMenu();
   aplicarSonido();
   aplicarMatiz();
+  aplicarAspecto();
   aplicarColorPuntero();
   aplicarPuntero();
   escalar();
   aplicarNombres(); aplicarCentro();
-  construirBarra(); construirFab(); construirExtra(); construirChat();
+  construirBarra(); construirFab(); construirExtra(); construirEstetica(); construirChat(); construirIdioma();
   window.api.version().then((v) => { $('#version').textContent = (/^\d/.test(v) ? 'v' : '') + v; }).catch(() => {});
   mostrar('hoy');
+  Idioma.iniciar(datos.idioma);
   if (!datos.configurado) asistenteInicial();
   requestAnimationFrame(() => { moverIndicador(); document.documentElement.classList.add('listo'); });
 })();

@@ -2,7 +2,8 @@
 // Gemini: chat de texto y voz (la llamada de red la hace el proceso principal)
 const Gemini = (() => {
   const MODELO = 'gemini-flash-latest';
-  const SISTEMA = 'Eres un asistente integrado en una app de gestión de clase de un instituto. Responde siempre en español, de forma clara y breve, salvo que te pidan otra cosa.';
+  let idioma = 'español';
+  const sistema = () => 'Eres un asistente integrado en una app de gestión de clase de un instituto. Responde siempre en ' + idioma + ', de forma clara y breve, salvo que te pidan otra cosa.';
   const MODELO_TTS = 'gemini-3.8-flash-lite-tts';
   const TTS_RESPALDO = ['gemini-3.8-flash-tts', 'gemini-3.1-flash-tts-preview'];
   const VOCES = ['Kore', 'Puck', 'Zephyr', 'Charon', 'Aoede', 'Fenrir'];
@@ -29,7 +30,7 @@ const Gemini = (() => {
   }
 
   async function generar(clave, historial, modelo) {
-    const datos = await post(modelo || MODELO, clave, { systemInstruction: { parts: [{ text: SISTEMA }] }, contents: historial });
+    const datos = await post(modelo || MODELO, clave, { systemInstruction: { parts: [{ text: sistema() }] }, contents: historial });
     let texto = '';
     try { texto = datos.candidates[0].content.parts.map((p) => p.text || '').join('').trim(); } catch (e) { /* vacío */ }
     if (!texto) {
@@ -44,7 +45,7 @@ const Gemini = (() => {
   async function ttsUnModelo(clave, modelo, voz, texto) {
     if (modelo.includes('preview')) {
       const d = await post(modelo, clave, {
-        contents: [{ parts: [{ text: 'Di en español, con tono natural y amable: ' + texto }] }],
+        contents: [{ parts: [{ text: 'Di en ' + idioma + ', con tono natural y amable: ' + texto }] }],
         generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voz } } } }
       });
       try {
@@ -81,5 +82,5 @@ const Gemini = (() => {
     throw ultimo;
   }
 
-  return { MODELO, VOCES, generar, tts };
+  return { MODELO, VOCES, generar, tts, setIdioma: (n) => { idioma = n || 'español'; } };
 })();
