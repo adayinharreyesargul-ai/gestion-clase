@@ -84,3 +84,26 @@ const Gemini = (() => {
 
   return { MODELO, VOCES, generar, tts, setIdioma: (n) => { idioma = n || 'español'; } };
 })();
+
+// Nemotron (NVIDIA): chat de texto. La llamada la hace el proceso principal de Electron.
+const Nemotron = (() => {
+  const MODELO = 'nvidia/nemotron-3.5-super-vl-120b-a12b';
+  const leerClave = () => localStorage.getItem('gc_nvidia') || '';
+  const guardarClave = (c) => localStorage.setItem('gc_nvidia', c);
+
+  async function generar(historial) {
+    if (!window.nemo) throw new Error('Nemotron solo funciona en la app instalada (Electron).');
+    const messages = [{ role: 'system', content: 'Eres un asistente de una app de gestión de clase. Responde de forma clara y breve, en el idioma del usuario.' },
+      ...historial.map((m) => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.parts.map((p) => p.text).join('') }))];
+    const r = await window.nemo.post(leerClave(), { model: MODELO, messages, max_tokens: 1024, chat_template_kwargs: { enable_thinking: false } });
+    if (r.red) throw new Error('No se pudo conectar con NVIDIA. Revisa tu conexión a internet.');
+    if (r.status === 401 || r.status === 403) throw new Error('La clave de NVIDIA no es válida.');
+    if (r.status === 429) throw new Error('Has superado el límite de uso. Espera un poco.');
+    if (!r.ok) throw new Error('Error ' + r.status + ' de NVIDIA.');
+    const texto = ((r.json && r.json.choices && r.json.choices[0].message.content) || '').trim();
+    if (!texto) throw new Error('Nemotron no devolvió respuesta.');
+    return texto;
+  }
+
+  return { leerClave, guardarClave, generar };
+})();

@@ -134,7 +134,8 @@ function construirBarra() {
   const nav = $('#pestanas');
   SECCIONES.forEach(([clave, nombre], i) => nav.append(h('button', { class: 'pestana', style: '--c:' + ACENTOS[clave], 'data-sec': clave, onclick: () => { Sonido.nav(i); mostrar(clave); if (esMovil()) { menuMovil = false; aplicarMenu(); } } }, h('span', { class: 'num' }, String(i + 1).padStart(2, '0')), h('span', { class: 'ns' }, nombre))));
   $('#btn-tema').addEventListener('click', () => { Sonido.clic(); datos.tema = datos.tema === 'oscuro' ? 'claro' : 'oscuro'; aplicarTema(datos.tema); guardar(); });
-  $('#btn-gemini').addEventListener('click', () => toggleChat());
+  $('#btn-gemini').addEventListener('click', () => abrirChat('asistente'));
+  $('#btn-gemini-directo').addEventListener('click', () => window.geminiWeb ? window.geminiWeb.abrir() : window.open('https://gemini.google.com/app', '_blank', 'noopener'));
   window.addEventListener('resize', moverIndicador);
 }
 function moverIndicador() {
@@ -1217,6 +1218,14 @@ function construirEstetica() {
 
 /* ---------- Asistente (chat) ---------- */
 let historial = [];
+let modoChat = 'asistente';
+function abrirChat(modo) {
+  if (modo === modoChat) { toggleChat(); return; }
+  modoChat = modo;
+  nuevoChat();
+  $('#chat .chat-cab strong').textContent = modo === 'gemini' ? 'Gemini' : 'Asistente';
+  toggleChat(true);
+}
 const SVG_BOCA = '<svg viewBox="0 0 30 24" style="fill:none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c3-4 6-5 8.5-3 1.5-.8 2.500-.8 4 0C17 7 20 8 23 12c-3 5-6.500 6.500-10.500 6.500S5 17 2 12z"/><path d="M2 12h21"/><path class="onda" d="M26 8.500c1.200 2 1.200 5 0 7"/><path class="onda" d="M28.500 6c2 3.500 2 8.500 0 12"/></svg>';
 
 function toggleChat(abrir) {
@@ -1262,7 +1271,9 @@ async function enviar(texto) {
   texto = texto.trim();
   if (!texto) return;
   addUsuario(texto);
-  const [resp, accion] = Asistente.responder(texto, datos);
+  if (/^(clave )?(nemotron|nvidia)$/i.test(texto)) { dialogoNemotron(); return; }
+  if (modoChat === 'gemini' && !cfg.clave) { dialogoClave(); return; }
+  const [resp, accion] = modoChat === 'gemini' ? [null, null] : Asistente.responder(texto, datos);
   if (accion) ejecutar(accion);
   if (resp) {
     historial.push({ role: 'user', parts: [{ text: texto }] }, { role: 'model', parts: [{ text: resp }] });
@@ -1272,18 +1283,26 @@ async function enviar(texto) {
     await new Promise((ok) => setTimeout(ok, Math.min(1100, 380 + resp.length * 3)));
     p.remove(); addRespuesta(resp); return;
   }
-  if (cfg.clave) {
+  if (Nemotron.leerClave() || cfg.clave) {
     const p = h('div', { class: 'pensando' }, 'Pensando…');
     $('#mensajes').append(p); scrollAbajo();
     historial.push({ role: 'user', parts: [{ text: texto }] });
     try {
-      const r = await Gemini.generar(cfg.clave, historial, cfg.modelo);
+      const r = modoChat === 'asistente' && Nemotron.leerClave() ? await Nemotron.generar(historial) : await Gemini.generar(cfg.clave, historial, cfg.modelo);
       historial.push({ role: 'model', parts: [{ text: r }] });
       p.remove(); addRespuesta(r);
     } catch (e) { historial.pop(); p.remove(); addRespuesta('**No he podido contestar**\n' + e.message); }
     return;
   }
   addRespuesta(conProyecto(NO_ENTIENDO) + '\n\nSi añades tu clave de Gemini (escribe «clave»), también contesto preguntas generales.');
+}
+
+function dialogoNemotron() {
+  const campo = h('input', { class: 'campo', type: 'password', placeholder: 'Pega aquí tu clave nvapi-…', value: Nemotron.leerClave() });
+  dialogo('Clave de Nemotron', h('div', {}, h('p', { class: 'suave' }, 'La clave se guarda solo en este ordenador. Déjala vacía para volver a usar Gemini.'), campo), {
+    guardar: () => { const c = campo.value.trim(); Nemotron.guardarClave(c); toast(c ? 'Clave guardada' : 'Clave borrada'); }
+  });
+  campo.focus();
 }
 
 function dialogoClave() {

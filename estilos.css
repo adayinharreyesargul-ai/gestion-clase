@@ -613,3 +613,9 @@ html.movil #contenido { padding-bottom: calc(1.2rem + env(safe-area-inset-bottom
 .panel-h.copia { min-height: min-content; flex: none; }
 .dado-escenario { min-height: 10.5rem; padding-top: 4.5rem; }
 html.movil .dado-escenario { min-height: 10rem; }
+
+/* Móvil: la semana entera cabe sin desplazar de lado */
+html.movil .horario { min-width: 0; grid-template-columns: 1.8rem repeat(5, minmax(0, 1fr)); gap: .2rem; }
+html.movil .horario > * { min-width: 0; overflow: hidden; overflow-wrap: anywhere; font-size: .68rem; padding-left: 1px; padding-right: 1px; }
+html.movil .horario .th.hora { font-size: .85rem; }
+html.movil .tabla-h { padding: .35rem; }
